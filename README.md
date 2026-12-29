@@ -1,7 +1,7 @@
 # printproxy
 
-Prints the system proxy settings as POSIX-shell `export` lines on Windows
-and macOS, so tools like `curl`, `git`, and `wget` honor them. Originally
+Prints the system proxy settings as POSIX-shell `export` lines on Windows,
+macOS and Linux, so tools like `curl`, `git`, and `wget` honor them. Originally
 built for [busybox-w32](https://frippery.org/busybox/) ash.
 
 ## Usage
@@ -35,19 +35,18 @@ Settings are read from:
 
 - **Windows**: `HKCU\Software\Microsoft\Windows\CurrentVersion\Internet Settings`
 - **macOS**: `SCDynamicStoreCopyProxies` (SystemConfiguration framework)
+- **Linux**: `org.gnome.system.proxy` through `gsettings` (GNOME and desktops that share its settings)
 
 ## Install
 
-Grab the binary for your platform from
-[Releases](../../releases/latest) and drop it on your `PATH`:
-
-- `printproxy-windows-amd64.exe` / `printproxy-windows-arm64.exe`
-- `printproxy-darwin-amd64` / `printproxy-darwin-arm64`
+Use `brew install PeronGH/tap/printproxy`, [winget](https://github.com/PeronGH/homebrew-tap#readme) or
+`go install github.com/PeronGH/printproxy@latest`, or download a binary from
+[Releases](../../releases/latest).
 
 ## Build
 
 ```sh
-# Windows (any host)
+# Windows and Linux (any host)
 GOOS=windows GOARCH=amd64 go build .
 
 # macOS (requires cgo + Xcode CLT)

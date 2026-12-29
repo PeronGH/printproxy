@@ -17,7 +17,7 @@ jobs:
   check:
     strategy:
       matrix:
-        os: [macos-26, windows-latest]
+        os: [macos-26, windows-latest, ubuntu-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -27,27 +27,32 @@ jobs:
       - shell: bash
         run: make vet test
 
-  build-windows:
+  build:
     needs: [fmt, check]
     runs-on: ubuntu-latest
     strategy:
       matrix:
+        os: [windows, linux]
         arch: [amd64, arm64]
+        include:
+          - { os: windows, extension: .exe }
+    env:
+      BINARY: printproxy-${{ matrix.os }}-${{ matrix.arch }}${{ matrix.extension }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
-      - name: Build printproxy for windows/${{ matrix.arch }}
+      - name: Build printproxy for ${{ matrix.os }}/${{ matrix.arch }}
         env:
-          GOOS: windows
+          GOOS: ${{ matrix.os }}
           GOARCH: ${{ matrix.arch }}
           CGO_ENABLED: "0"
-        run: go build -trimpath -ldflags="-s -w" -o printproxy-windows-${{ matrix.arch }}.exe .
+        run: go build -trimpath -ldflags="-s -w" -o "$BINARY" .
       - uses: actions/upload-artifact@v4
         with:
-          name: printproxy-windows-${{ matrix.arch }}
-          path: printproxy-windows-${{ matrix.arch }}.exe
+          name: ${{ env.BINARY }}
+          path: ${{ env.BINARY }}
 
   build-darwin:
     needs: [fmt, check]
@@ -76,37 +81,25 @@ jobs:
           path: printproxy-darwin-${{ matrix.arch }}
 
   release:
-    needs: [build-windows, build-darwin]
+    needs: [build, build-darwin]
     runs-on: ubuntu-latest
     permissions:
       contents: write
+    env:
+      # Grows with every push. It restarts if this file is renamed.
+      VERSION: v0.${{ github.run_number }}.0
     steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
       - uses: actions/download-artifact@v4
         with:
           pattern: printproxy-*
           merge-multiple: true
-      - name: Determine next version tag
-        id: tag
-        run: |
-          latest=$(git tag -l 'v[0-9]*' | awk '/^v[0-9]+$/' | sort -V | tail -n 1)
-          if [ -z "$latest" ]; then
-            next=v1
-          else
-            next=v$((${latest#v} + 1))
-          fi
-          echo "tag=$next" >>"$GITHUB_OUTPUT"
+          path: dist
       - name: Create release
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          gh release create "${{ steps.tag.outputs.tag }}" \
-            --target "$GITHUB_SHA" \
-            --title "${{ steps.tag.outputs.tag }}" \
-            --generate-notes \
-            printproxy-windows-amd64.exe \
-            printproxy-windows-arm64.exe \
-            printproxy-darwin-amd64 \
-            printproxy-darwin-arm64
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh release create "$VERSION" dist/* --target "$GITHUB_SHA" --generate-notes
+      - uses: PeronGH/homebrew-tap@main
+        with:
+          package: printproxy
+          deploy-key: ${{ secrets.TAP_DEPLOY_KEY }}

@@ -17,7 +17,7 @@ jobs:
   check:
     strategy:
       matrix:
-        os: [macos-26, windows-latest, ubuntu-latest]
+        os: [windows-latest, ubuntu-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -56,12 +56,14 @@ jobs:
 
   build-darwin:
     needs: [fmt, check]
-    runs-on: macos-26
+    # Cross-compiled because macOS runners are often unavailable.
+    runs-on: ubuntu-latest
+    container: ghcr.io/rust-cross/cargo-zigbuild:0.25.1
     strategy:
       matrix:
         include:
           - { arch: amd64, carch: x86_64 }
-          - { arch: arm64, carch: arm64 }
+          - { arch: arm64, carch: aarch64 }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
@@ -72,9 +74,9 @@ jobs:
           GOOS: darwin
           GOARCH: ${{ matrix.arch }}
           CGO_ENABLED: "1"
-          CGO_CFLAGS: -arch ${{ matrix.carch }}
-          CGO_LDFLAGS: -arch ${{ matrix.carch }}
-        run: go build -trimpath -ldflags="-s -w" -o printproxy-darwin-${{ matrix.arch }} .
+        run: |
+          export CC="zig cc -target ${{ matrix.carch }}-macos -isysroot $SDKROOT -F$SDKROOT/System/Library/Frameworks -L$SDKROOT/usr/lib"
+          go build -buildvcs=false -trimpath -ldflags="-s -w" -o printproxy-darwin-${{ matrix.arch }} .
       - uses: actions/upload-artifact@v4
         with:
           name: printproxy-darwin-${{ matrix.arch }}

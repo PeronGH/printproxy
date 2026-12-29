@@ -3,7 +3,8 @@ package main
 /*
 #cgo LDFLAGS: -framework CoreFoundation -framework SystemConfiguration
 #include <CoreFoundation/CoreFoundation.h>
-#include <SystemConfiguration/SystemConfiguration.h>
+#include <SystemConfiguration/SCDynamicStoreCopySpecific.h>
+#include <SystemConfiguration/SCSchemaDefinitions.h>
 #include <stdlib.h>
 
 static CFDictionaryRef copyProxies(void) {
